@@ -1,9 +1,8 @@
 package org.connectantribera;
 
 import io.javalin.Javalin;
-import org.connectantribera.infra.ConnexioBD;
+import org.connectantribera.repository.infra.ConnexioBD;
 import java.sql.SQLException;
-import io.javalin.http.Context;
 import org.connectantribera.controller.Controlador;
 import org.connectantribera.service.Servici;
 import org.connectantribera.view.JsonView;
@@ -20,7 +19,6 @@ public final class Main {
         int port = Integer.parseInt(System.getenv().getOrDefault("API_PORT", "8080"));
 
         Javalin app = Javalin.create(config -> {
-            config.staticFiles.add("/public");
             config.bundledPlugins.enableCors(
                 cors -> cors.addRule(rule -> rule.anyHost())
             );

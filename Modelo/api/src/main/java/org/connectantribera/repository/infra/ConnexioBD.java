@@ -1,4 +1,4 @@
-package org.connectantribera.infra;
+package org.connectantribera.repository.infra;
 
 import java.sql.Connection;
 import java.sql.DriverManager;

@@ -5,7 +5,6 @@ import java.sql.SQLException;
 import org.connectantribera.service.Servici;
 import java.util.List;
 import org.connectantribera.view.JsonView;
-import org.connectantribera.infra.ConnexioBD;
 import org.connectantribera.repository.Repositori;
 
 public final class Controlador {

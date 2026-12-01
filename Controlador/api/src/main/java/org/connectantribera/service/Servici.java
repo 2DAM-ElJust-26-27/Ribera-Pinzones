@@ -1,7 +1,7 @@
 package org.connectantribera.service;
 
 import java.sql.SQLException;
-import org.connectantribera.infra.ConnexioBD;
+import org.connectantribera.repository.infra.ConnexioBD;
 import java.sql.Connection;
 import java.util.List;
 import org.connectantribera.repository.Repositori;
