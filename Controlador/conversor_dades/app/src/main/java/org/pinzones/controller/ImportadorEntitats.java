@@ -1,4 +1,6 @@
-package org.pinzones;
+package org.pinzones.controller;
+
+import org.pinzones.infra.Conexion;
 
 import org.w3c.dom.*;
 import javax.xml.parsers.*;

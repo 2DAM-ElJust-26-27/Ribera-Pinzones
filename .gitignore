@@ -1,1 +1,3 @@
-/contenidors/.env
+/Controlador/api/.env
+/Controlador/api/.gradle/
+/Controlador/api/build/

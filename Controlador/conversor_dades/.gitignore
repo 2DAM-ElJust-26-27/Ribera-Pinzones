@@ -4,5 +4,8 @@
 # Ignore Gradle build output directory
 build
 
+# Ignore IDE-compiled class files
+/app/bin/
+
 # Ignore Kotlin plugin data
 .kotlin

@@ -1,4 +1,4 @@
-package org.pinzones;
+package org.pinzones.infra;
 
 import java.sql.Connection;
 import java.sql.DriverManager;

@@ -30,7 +30,22 @@ java {
 }
 
 application {
-    mainClass = "org.pinzones.App"
+    mainClass = "org.pinzones.controller.App"
+}
+
+sourceSets {
+    main {
+        java.setSrcDirs(
+            listOf(
+                "src/main/java",
+                "../../../Modelo/conversor_dades/app/src/main/java",
+            ),
+        )
+    }
+}
+
+tasks.named<org.gradle.api.tasks.JavaExec>("run") {
+    workingDir = rootProject.file("../../Modelo/conversor_dades")
 }
 
 tasks.named<Test>("test") {

@@ -7,6 +7,17 @@ dependencies {
 }
 java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
 tasks.withType<JavaCompile>().configureEach { options.encoding = "UTF-8" }
+sourceSets {
+    main {
+        java.setSrcDirs(
+            listOf(
+                "src/main/java",
+                "../../Modelo/api/src/main/java",
+                "../../Vista/api/src/main/java",
+            ),
+        )
+    }
+}
 application {
     mainClass = "org.connectantribera.Main"
     applicationName = "ribera-api"

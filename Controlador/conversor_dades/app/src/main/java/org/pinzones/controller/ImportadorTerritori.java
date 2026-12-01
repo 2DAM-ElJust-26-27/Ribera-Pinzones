@@ -1,5 +1,7 @@
 
-package org.pinzones;
+package org.pinzones.controller;
+
+import org.pinzones.infra.Conexion;
 
 import java.io.IOException;
 import java.nio.file.Files;

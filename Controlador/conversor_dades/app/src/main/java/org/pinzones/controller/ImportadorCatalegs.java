@@ -1,4 +1,6 @@
-package org.pinzones;
+package org.pinzones.controller;
+
+import org.pinzones.infra.Conexion;
 
 import java.io.BufferedReader;
 import java.io.IOException;

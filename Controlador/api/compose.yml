@@ -11,7 +11,7 @@ services:
       - "127.0.0.1:${POSTGRES_PORT}:5432"
     volumes:
       - postgres_dades:/var/lib/postgresql
-      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+      - ../../Modelo/api/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
@@ -20,7 +20,8 @@ services:
 
   api:
     build:
-      context: ./api
+      context: ../..
+      dockerfile: Controlador/api/Dockerfile
     ports:
       - "127.0.0.1:${API_PORT}:8080"
     environment:

@@ -1,4 +1,4 @@
-package org.pinzones;
+package org.pinzones.controller;
 
 import java.io.IOException;
 import java.nio.file.Files;
