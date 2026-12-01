@@ -1,9 +1,10 @@
+package org.connectantribera.view;
+
 import org.connectantribera.infra.ConnexioBD;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
 import io.javalin.http.Context;
-import org.connectantribera.view;
 
 public class JsonView {
     private final ConnexioBD configuracio;
