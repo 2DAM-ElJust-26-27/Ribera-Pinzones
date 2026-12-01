@@ -45,7 +45,7 @@ CREATE TABLE entitats (
     sector               VARCHAR(50),                      -- ej: Públic
     adreca               VARCHAR(200),
     territori_codi         VARCHAR(30)    REFERENCES territori(codi),
-    codi_postal          VARCHAR(5)     CHECK (codi_postal ~ '^[0-9]{5}$'),
+    codi_postal          VARCHAR(5)     CHECK (codi_postal ~ '^[0-9]{5}$')
 );
 CREATE INDEX idx_entitats_territori ON entitats(territori_codi);
  
@@ -56,8 +56,8 @@ CREATE TABLE centres (
     codi                VARCHAR(30)      PRIMARY KEY,   -- CEN05
     nom                 VARCHAR(150)     NOT NULL,      -- ej: CEAM de Cullera
     tipus_centre_codi   VARCHAR(30)      REFERENCES tipus_centre(codi),
-    titular_codi        BIGINT           REFERENCES entitats(codi),   -- nul si no acreditat
-    gestor_codi         BIGINT           REFERENCES entitats(codi),   -- nul si no acreditat
+    titular_codi        VARCHAR(30)      REFERENCES entitats(codi),   -- nul si no acreditat
+    gestor_codi         VARCHAR(30)      REFERENCES entitats(codi),   -- nul si no acreditat
     adreca              VARCHAR(200),
     territori_codi      VARCHAR(30)      REFERENCES territori(codi),
     codi_postal         VARCHAR(5)       CHECK (codi_postal ~ '^[0-9]{5}$'),
@@ -100,9 +100,9 @@ CREATE INDEX idx_serveis_collectius_col ON serveis_collectius(collectiu_codi);
 -- ---------------------------------------------------------------------
 CREATE TABLE contactes (
     codi          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,     -- codi autogenerat
-    entitat_codi  BIGINT REFERENCES entitats(codi) ON DELETE CASCADE,  -- borrar si esborrem una entitat
-    centre_codi   BIGINT REFERENCES centres(codi)  ON DELETE CASCADE,  -- borrar si esborrem un centre
-    servei_codi   BIGINT REFERENCES serveis(codi)  ON DELETE CASCADE,  -- borrar si esborrem un servei
+    entitat_codi  VARCHAR(30) REFERENCES entitats(codi) ON DELETE CASCADE,  -- borrar si esborrem una entitat
+    centre_codi   VARCHAR(30) REFERENCES centres(codi)  ON DELETE CASCADE,  -- borrar si esborrem un centre
+    servei_codi   VARCHAR(30) REFERENCES serveis(codi)  ON DELETE CASCADE,  -- borrar si esborrem un servei
     tipus         VARCHAR(30)  NOT NULL,                               -- telèfon | correu | web
     valor         VARCHAR(255) NOT NULL,
     -- Cada fila pertany a un únic propietari y els altres dos NULL
@@ -117,9 +117,9 @@ CREATE UNIQUE INDEX uq_contactes_servei  ON contactes (servei_codi,  tipus, valo
 
 CREATE TABLE horaris (
     codi            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,     -- codi autogenerat
-    entitat_codi    BIGINT REFERENCES entitats(codi) ON DELETE CASCADE,  -- borrar si esborrem una entitat
-    centre_codi     BIGINT REFERENCES centres(codi)  ON DELETE CASCADE,  -- borrar si esborrem un centre
-    servei_codi     BIGINT REFERENCES serveis(codi)  ON DELETE CASCADE,  -- borrar si esborrem un servei
+    entitat_codi    VARCHAR(30) REFERENCES entitats(codi) ON DELETE CASCADE,  -- borrar si esborrem una entitat
+    centre_codi     VARCHAR(30) REFERENCES centres(codi)  ON DELETE CASCADE,  -- borrar si esborrem un centre
+    servei_codi     VARCHAR(30) REFERENCES serveis(codi)  ON DELETE CASCADE,  -- borrar si esborrem un servei
     tipus           VARCHAR(30),
     descripcio      VARCHAR(200) NOT NULL,          -- ej: DIARIA, RESIDENCIAL O DIARIA
     zona_horaria    VARCHAR(50)  NOT NULL DEFAULT 'Europe/Madrid',
@@ -144,9 +144,9 @@ CREATE TABLE franges_horari (
     hora_inici        TIME        NOT NULL,
     hora_fi           TIME        NOT NULL,
     final_dia_seguent BOOLEAN     NOT NULL DEFAULT FALSE,  -- Indica si la franja acaba el dia següent (ej: 22:00-06:00)
-    UNIQUE (horari_codi, dia_setmana, hora_inici, hora_fi) -- Evita repetir la mateixa franja dins del mateix horari
+    UNIQUE (horari_codi, dia_setmana, hora_inici, hora_fi), -- Evita repetir la mateixa franja dins del mateix horari
     -- Comprobar que el dia de la setmana es correcte
-    CHECK (dia_setmana IN ('dilluns','dimarts','dimecres','dijous','divendres','dissabte','diumenge')),
+    CHECK (dia_setmana IN ('dilluns','dimarts','dimecres','dijous','divendres','dissabte','diumenge'))
 );
  
 -- ---------------------------------------------------------------------
@@ -154,15 +154,15 @@ CREATE TABLE franges_horari (
 -- ---------------------------------------------------------------------
 CREATE TABLE prestacions (
     codi          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, -- codi autogenerat
-    servei_codi   BIGINT NOT NULL REFERENCES serveis(codi)  ON DELETE CASCADE,
-    entitat_codi  BIGINT NOT NULL REFERENCES entitats(codi),
+    servei_codi   VARCHAR(30) NOT NULL REFERENCES serveis(codi)  ON DELETE CASCADE,
+    entitat_codi  VARCHAR(30) NOT NULL REFERENCES entitats(codi),
     UNIQUE (servei_codi, entitat_codi)
 );
 CREATE INDEX idx_prestacions_entitat ON prestacions(entitat_codi);
  
 CREATE TABLE prestacions_centres (
     prestacio_codi  BIGINT      NOT NULL REFERENCES prestacions(codi) ON DELETE CASCADE,
-    centre_codi     BIGINT      NOT NULL REFERENCES centres(codi),
+    centre_codi     VARCHAR(30) NOT NULL REFERENCES centres(codi),
     PRIMARY KEY (prestacio_codi, centre_codi)
 );
 CREATE INDEX idx_prestacions_centres_centre ON prestacions_centres(centre_codi);
