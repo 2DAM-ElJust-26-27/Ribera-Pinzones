@@ -1,9 +1,12 @@
 package org.pinzones.controller;
 
+import org.apache.commons.csv.CSVFormat;
+import org.apache.commons.csv.CSVParser;
+import org.apache.commons.csv.CSVRecord;
 import org.pinzones.infra.Conexion;
 
-import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -11,115 +14,60 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 
+/** catalegs.csv  ->  formes_juridiques, tipus_centre, collectius */
 public class ImportadorCatalegs {
+
+    private static String sql(String tabla) {
+        return "INSERT INTO " + tabla + " (codi, nom) VALUES (?, ?) "
+                + "ON CONFLICT (codi) DO UPDATE SET nom = EXCLUDED.nom";
+    }
 
     public static void importar(Path archivo) throws IOException, SQLException {
 
-        // Consultas SQL
-        String sqlEntitat = """
-                INSERT INTO tipus_entitat (nom)
-                VALUES (?)
-                ON CONFLICT (nom) DO NOTHING
-                """;
+        CSVFormat formato = CSVFormat.DEFAULT.builder()
+                .setHeader()
+                .setSkipHeaderRecord(true)
+                .setTrim(true)
+                .get();
 
-        String sqlCentre = """
-                INSERT INTO tipus_centre (nom)
-                VALUES (?)
-                ON CONFLICT (nom) DO NOTHING
-                """;
+        try (Connection con = Conexion.conectar();
+             Reader lector = Files.newBufferedReader(archivo, StandardCharsets.UTF_8);
+             CSVParser csv = formato.parse(lector);
+             PreparedStatement forma = con.prepareStatement(sql("formes_juridiques"));
+             PreparedStatement centre = con.prepareStatement(sql("tipus_centre"));
+             PreparedStatement collectiu = con.prepareStatement(sql("collectius"))) {
 
-        String sqlCollectiu = """
-                INSERT INTO collectiu (nom)
-                VALUES (?)
-                ON CONFLICT (nom) DO NOTHING
-                """;
-
-        // Conectar con PostgreSQL
-        try (Connection conexion = Conexion.conectar();
-
-             PreparedStatement insertarEntitat =
-                     conexion.prepareStatement(sqlEntitat);
-
-             PreparedStatement insertarCentre =
-                     conexion.prepareStatement(sqlCentre);
-
-             PreparedStatement insertarCollectiu =
-                     conexion.prepareStatement(sqlCollectiu);
-
-             BufferedReader lector = Files.newBufferedReader(
-                     archivo, StandardCharsets.UTF_8)) {
-
-            // Desactivar autocommit para controlar la transacción
-            conexion.setAutoCommit(false);
-
-            String linea;
-
-            // Saltar la cabecera
-            lector.readLine();
-
-            int contador = 0;
+            con.setAutoCommit(false);
 
             try {
+                int contador = 0;
 
-                // Leer el CSV línea por línea
-                while ((linea = lector.readLine()) != null) {
+                for (CSVRecord registro : csv) {
 
-                    String[] datos = linea.split(",", 3);
+                    PreparedStatement ps;
 
-                    if (datos.length != 3) {
-                        System.out.println(
-                                "Línea incorrecta: " + linea);
-                        continue;
+                    switch (registro.get("tipus")) {
+                        case "forma_juridica" -> ps = forma;
+                        case "tipus_centre" -> ps = centre;
+                        case "collectiu" -> ps = collectiu;
+                        default -> {
+                            System.out.println("Tipo no reconocido: "
+                                    + registro.get("tipus"));
+                            continue;
+                        }
                     }
 
-                    String tipus = datos[0].trim();
-                    String codi = datos[1].trim();
-                    String nom = datos[2].trim();
-
-                    // Identificar la tabla correspondiente
-                    switch (tipus) {
-
-                        case "forma_juridica":
-
-                            insertarEntitat.setString(1, nom);
-                            insertarEntitat.executeUpdate();
-                            break;
-
-                        case "tipus_centre":
-
-                            insertarCentre.setString(1, nom);
-                            insertarCentre.executeUpdate();
-                            break;
-
-                        case "collectiu":
-
-                            insertarCollectiu.setString(1, nom);
-                            insertarCollectiu.executeUpdate();
-                            break;
-
-                        default:
-
-                            System.out.println("Tipo no reconocido: " + tipus);
-                            break;
-                    }
-
+                    ps.setString(1, registro.get("codi"));
+                    ps.setString(2, registro.get("nom"));
+                    ps.executeUpdate();
                     contador++;
                 }
 
-                // Confirmar los cambios
-                conexion.commit();
+                con.commit();
+                System.out.println("Catálogos importados: " + contador);
 
-                System.out.println(
-                        "Importación de catalegs completada.");
-
-                System.out.println(
-                        "Registros procesados: " + contador);
-
-            } catch (SQLException | IOException e) {
-
-                // Deshacer cambios si ocurre un error
-                conexion.rollback();
-
+            } catch (SQLException | RuntimeException e) {
+                con.rollback();
                 throw e;
             }
         }

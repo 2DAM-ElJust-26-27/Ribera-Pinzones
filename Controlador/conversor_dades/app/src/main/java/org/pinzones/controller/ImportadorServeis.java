@@ -1,180 +1,140 @@
-
 package org.pinzones.controller;
 
 import org.pinzones.infra.Conexion;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.sql.*;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+/**
+ * serveis.json  ->  serveis + serveis_collectius + contactes + horaris
+ *                   + prestacions + prestacions_centres
+ */
 public class ImportadorServeis {
 
     public static void importar(Path archivo) throws IOException, SQLException {
 
-        ObjectMapper mapper = new ObjectMapper();
-        JsonNode serveis = mapper.readTree(archivo.toFile());
+        JsonNode serveis = new ObjectMapper().readTree(archivo.toFile());
 
-        try (Connection con = Conexion.conectar()) {
+        try (Connection con = Conexion.conectar();
+
+             PreparedStatement insertarServei = con.prepareStatement("""
+                     INSERT INTO serveis (codi, nom, descripcio, modalitat_codi,
+                                          via_acces, cobertura, imatge, observacions)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                     ON CONFLICT (codi) DO UPDATE SET
+                         nom = EXCLUDED.nom,
+                         descripcio = EXCLUDED.descripcio,
+                         modalitat_codi = EXCLUDED.modalitat_codi,
+                         via_acces = EXCLUDED.via_acces,
+                         cobertura = EXCLUDED.cobertura,
+                         imatge = EXCLUDED.imatge,
+                         observacions = EXCLUDED.observacions
+                     """);
+
+             PreparedStatement insertarCollectiu = con.prepareStatement("""
+                     INSERT INTO serveis_collectius (servei_codi, collectiu_codi)
+                     VALUES (?, ?)
+                     ON CONFLICT DO NOTHING
+                     """);
+
+             // Si la prestación ya existe, devuelve su codi sin duplicarla
+             PreparedStatement insertarPrestacio = con.prepareStatement("""
+                     INSERT INTO prestacions (servei_codi, entitat_codi)
+                     VALUES (?, ?)
+                     ON CONFLICT (servei_codi, entitat_codi)
+                     DO UPDATE SET servei_codi = EXCLUDED.servei_codi
+                     RETURNING codi
+                     """);
+
+             PreparedStatement insertarPrestacioCentre = con.prepareStatement("""
+                     INSERT INTO prestacions_centres (prestacio_codi, centre_codi)
+                     VALUES (?, ?)
+                     ON CONFLICT DO NOTHING
+                     """)) {
 
             con.setAutoCommit(false);
 
             try {
-
-                // Obtener importación
-                long importacioId;
-
-                try (PreparedStatement ps = con.prepareStatement("""
-                        INSERT INTO importacio (clau, versio)
-                        VALUES ('serveis', 1)
-                        ON CONFLICT (clau) DO UPDATE
-                        SET versio = EXCLUDED.versio
-                        RETURNING id
-                        """)) {
-
-                    ResultSet rs = ps.executeQuery();
-                    rs.next();
-                    importacioId = rs.getLong("id");
-                }
-
                 int contador = 0;
 
                 for (JsonNode servei : serveis) {
 
-                    String codi = texto(servei, "codi");
+                    String codi = Util.texto(servei, "codi");
 
-                    // Comprobar si ya está importado
-                    try (PreparedStatement ps = con.prepareStatement("""
-                            SELECT 1 FROM registre_importacio
-                            WHERE importacio_id = ?
-                            AND tipus_registre = 'servei'
-                            AND codi_origen = ?
-                            """)) {
+                    insertarServei.setString(1, codi);
+                    insertarServei.setString(2, Util.texto(servei, "nom"));
+                    insertarServei.setString(3, Util.texto(servei, "descripcio"));
+                    insertarServei.setString(4, Util.texto(servei, "modalitat_codi"));
+                    insertarServei.setString(5, Util.texto(servei, "via_acces"));
+                    insertarServei.setString(6, Util.texto(servei, "cobertura"));
+                    insertarServei.setString(7, Util.texto(servei, "imatge"));
+                    insertarServei.setString(8, Util.texto(servei, "observacions"));
+                    insertarServei.executeUpdate();
 
-                        ps.setLong(1, importacioId);
-                        ps.setString(2, codi);
+                    // Colectivos (relación N:M)
+                    for (JsonNode collectiu : servei.path("collectius")) {
 
-                        if (ps.executeQuery().next()) {
-                            continue;
-                        }
+                        insertarCollectiu.setString(1, codi);
+                        insertarCollectiu.setString(2, collectiu.asString());
+                        insertarCollectiu.executeUpdate();
                     }
 
-                    // Insertar servicio
-                    long serveiId;
+                    // Contactos
+                    for (JsonNode contacto : servei.path("contactes")) {
 
-                    try (PreparedStatement ps = con.prepareStatement("""
-                            INSERT INTO servei (
-                                nom, descripcio, via_acces,
-                                imatge, observacions, font_codi
-                            )
-                            VALUES (?, ?, ?, ?, ?, ?)
-                            RETURNING id
-                            """)) {
-
-                        ps.setString(1, texto(servei, "nom"));
-                        ps.setString(2, texto(servei, "descripcio"));
-                        ps.setString(3, texto(servei, "via_acces"));
-                        ps.setString(4, texto(servei, "imatge"));
-                        ps.setString(5, texto(servei, "observacions"));
-                        ps.setString(6, texto(servei, "font_codi"));
-
-                        ResultSet rs = ps.executeQuery();
-                        rs.next();
-                        serveiId = rs.getLong("id");
+                        Util.insertarContacte(con, "servei_codi", codi,
+                                Util.texto(contacto, "tipus"),
+                                Util.texto(contacto, "valor"));
                     }
 
-                    // Registrar código de origen
-                    registrar(con, importacioId, "servei", codi, serveiId);
-
-                    // Importar colectivos
-                    for (JsonNode colectivo : servei.path("collectius")) {
-
-                        Long colectivoId = obtenerId(con,
-                            "collectiu", colectivo.asString());
-
-                        if (colectivoId != null) {
-
-                            insertar(con, """
-                                    INSERT INTO servei_collectiu
-                                    (servei_id, collectiu_id)
-                                    VALUES (?, ?)
-                                    ON CONFLICT DO NOTHING
-                                    """, serveiId, colectivoId);
-                        }
-                    }
-
-                    // Importar horarios
+                    // Horarios
                     for (JsonNode horario : servei.path("horaris")) {
 
-                        String observaciones =
-                                "Tipo: " + texto(horario, "tipus")
-                                + " | Descripción: "
-                                + texto(horario, "descripcio")
-                                + " | Zona: "
-                                + texto(horario, "zona_horaria")
-                                + " | Desde: "
-                                + texto(horario, "vigent_des_de")
-                                + " | Hasta: "
-                                + texto(horario, "vigent_fins_a");
-
-                        insertar(con, """
-                                INSERT INTO horari
-                                (servei_id, observacions, font_codi)
-                                VALUES (?, ?, ?)
-                                """, serveiId, observaciones,
-                                texto(horario, "font_codi"));
+                        Util.insertarHorari(con, "servei_codi", codi,
+                                Util.texto(horario, "tipus"),
+                                Util.texto(horario, "descripcio"),
+                                Util.texto(horario, "zona_horaria"),
+                                Util.texto(horario, "vigent_des_de"),
+                                Util.texto(horario, "vigent_fins_a"));
                     }
 
-                    // Importar prestaciones
+                    // Prestaciones (servicio + entidad que lo presta)
                     for (JsonNode prestacio : servei.path("prestacions")) {
 
-                        Long entitatId = obtenerId(con,
-                                "entitat",
-                                texto(prestacio, "entitat_codi"));
+                        String entitatCodi = Util.texto(prestacio, "entitat_codi");
 
-                        if (entitatId == null) {
-                            System.out.println("Entidad no encontrada: "
-                                    + texto(prestacio, "entitat_codi"));
+                        if (entitatCodi == null) {
+                            System.out.println("Prestación sin entidad en el servicio "
+                                    + codi + ": se omite");
                             continue;
                         }
 
-                        // Insertar prestación
-                        long prestacioId;
+                        insertarPrestacio.setString(1, codi);
+                        insertarPrestacio.setString(2, entitatCodi);
 
-                        try (PreparedStatement ps = con.prepareStatement("""
-                                INSERT INTO prestacio
-                                (servei_id, entitat_id, font_codi)
-                                VALUES (?, ?, ?)
-                                RETURNING id
-                                """)) {
+                        long prestacioCodi;
 
-                            ps.setLong(1, serveiId);
-                            ps.setLong(2, entitatId);
-                            ps.setString(3, texto(prestacio, "font_codi"));
-
-                            ResultSet rs = ps.executeQuery();
+                        try (ResultSet rs = insertarPrestacio.executeQuery()) {
                             rs.next();
-                            prestacioId = rs.getLong("id");
+                            prestacioCodi = rs.getLong(1);
                         }
 
-                        // Relacionar prestación con centros
+                        // Centros donde se ofrece esa prestación
                         for (JsonNode centre : prestacio.path("centres")) {
 
-                            Long centreId = obtenerId(con,
-                                    "centre",
-                                    texto(centre, "centre_codi"));
+                            String centreCodi = Util.texto(centre, "centre_codi");
 
-                            if (centreId != null) {
-
-                                insertar(con, """
-                                        INSERT INTO prestacio_centre
-                                        (prestacio_id, centre_id, font_codi)
-                                        VALUES (?, ?, ?)
-                                        ON CONFLICT DO NOTHING
-                                        """, prestacioId, centreId,
-                                        texto(centre, "font_codi"));
+                            if (centreCodi != null) {
+                                insertarPrestacioCentre.setLong(1, prestacioCodi);
+                                insertarPrestacioCentre.setString(2, centreCodi);
+                                insertarPrestacioCentre.executeUpdate();
                             }
                         }
                     }
@@ -183,83 +143,12 @@ public class ImportadorServeis {
                 }
 
                 con.commit();
-
                 System.out.println("Servicios importados: " + contador);
 
-            } catch (SQLException e) {
-
+            } catch (SQLException | RuntimeException e) {
                 con.rollback();
                 throw e;
             }
         }
-    }
-
-
-    // Buscar ID mediante código de origen
-    private static Long obtenerId(
-            Connection con, String tipo, String codigo)
-            throws SQLException {
-
-        if (codigo == null || codigo.isBlank()) {
-            return null;
-        }
-
-        try (PreparedStatement ps = con.prepareStatement("""
-                SELECT id_postgres
-                FROM registre_importacio ri
-                JOIN importacio i ON i.id = ri.importacio_id
-                WHERE ri.tipus_registre = ?
-                AND ri.codi_origen = ?
-                ORDER BY i.data_importacio DESC
-                LIMIT 1
-                """)) {
-
-            ps.setString(1, tipo);
-            ps.setString(2, codigo);
-
-            ResultSet rs = ps.executeQuery();
-
-            return rs.next() ? rs.getLong(1) : null;
-        }
-    }
-
-
-    // Registrar código e ID
-    private static void registrar(
-            Connection con, long importacioId,
-            String tipo, String codigo, long id)
-            throws SQLException {
-
-        insertar(con, """
-                INSERT INTO registre_importacio
-                (importacio_id, tipus_registre, codi_origen, id_postgres)
-                VALUES (?, ?, ?, ?)
-                """, importacioId, tipo, codigo, id);
-    }
-
-
-    // Ejecutar inserciones sencillas
-    private static void insertar(
-            Connection con, String sql, Object... valores)
-            throws SQLException {
-
-        try (PreparedStatement ps = con.prepareStatement(sql)) {
-
-            for (int i = 0; i < valores.length; i++) {
-                ps.setObject(i + 1, valores[i]);
-            }
-
-            ps.executeUpdate();
-        }
-    }
-
-
-    // Obtener texto del JSON
-    private static String texto(JsonNode nodo, String campo) {
-
-        JsonNode valor = nodo.get(campo);
-
-        return valor == null || valor.isNull()
-                ? null : valor.asString();
     }
 }

@@ -4,78 +4,81 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.stream.Stream;
 
 public class App {
 
+    @FunctionalInterface
+    private interface Importador {
+        void importar(Path archivo) throws IOException, SQLException;
+    }
+
+    // ORDEN DE CARGA: importa cada fichero después de aquellos de los que depende
+    //   catalegs, territori -> entitats -> centres -> serveis
+    
+    private static final Map<String, Importador> IMPORTADORES = new LinkedHashMap<>();
+
+    static {
+        IMPORTADORES.put("catalegs", ImportadorCatalegs::importar);
+        IMPORTADORES.put("territori", ImportadorTerritori::importar);
+        IMPORTADORES.put("entitats", ImportadorEntitats::importar);
+        IMPORTADORES.put("centres", ImportadorCentres::importar);
+        IMPORTADORES.put("serveis", ImportadorServeis::importar);
+    }
+
     public static void main(String[] args) {
 
-        Path carpeta = Path.of("dades");
+        Path ruta = Path.of("dades");
 
         // Comprobar que existe la carpeta
-        if (!Files.isDirectory(carpeta)) {
-            System.out.println("No se encuentra la carpeta: "
-                    + carpeta.toAbsolutePath());
+        if (!Files.isDirectory(ruta)) {
+            System.out.println("No se encuentra la carpeta: " + ruta.toAbsolutePath());
             return;
         }
 
-        // Obtener los archivos de la carpeta y procesarlos
-        try (Stream<Path> archivos = Files.list(carpeta)) {
+        // Archivos de la carpeta, indexados por nombre sin extensión
+        Map<String, Path> archivos = new TreeMap<>();
 
-            archivos
-                    .filter(Files::isRegularFile)
-                    .sorted()
-                    .forEach(App::procesarArchivo);
+        try (Stream<Path> lista = Files.list(ruta)) {
+            lista.filter(Files::isRegularFile)
+                    .forEach(a -> archivos.put(
+                            obtenerNombreA(a.getFileName().toString()), a));
 
         } catch (IOException e) {
-            System.out.println("Error al acceder a la carpeta: "
-                    + e.getMessage());
-        }
-    }
-
-    private static void procesarArchivo(Path archivo) {
-
-    String archivoCompleto = archivo.getFileName().toString();
-    String nombreArchivo = obtenerNombreA(archivoCompleto);
-
-    try {
-        switch (nombreArchivo) {
-
-            case "catalegs":
-                ImportadorCatalegs.importar(archivo);
-                break;
-
-            case "centres":
-                ImportadorCentres.importar(archivo);
-                break;
-
-            case "entitats":
-                ImportadorEntitats.importar(archivo);
-                break;
-
-            case "fonts":
-                ImportadorFonts.importar(archivo);
-                break;
-
-            case "serveis":
-                ImportadorServeis.importar(archivo);
-                break;
-
-            case "territori":
-                ImportadorTerritori.importar(archivo);
-                break;
-
-            default:
-                System.out.println("Formato no reconocido: " + nombreArchivo);
-                break;
+            System.out.println("Error al acceder a la carpeta: " + e.getMessage());
+            return;
         }
 
-    } catch (IOException | SQLException e) {
-        System.out.println("Error procesando "
-                + archivoCompleto + ": " + e.getMessage());
-    }
-}
+        // Importar en el orden definido (no en orden alfabético)
+        for (Map.Entry<String, Importador> paso : IMPORTADORES.entrySet()) {
 
+            String nombre = paso.getKey();
+            Path archivo = archivos.remove(nombre);
+
+            if (archivo == null) {
+                System.out.println("Falta el archivo: " + nombre);
+                continue;
+            }
+
+            try {
+                paso.getValue().importar(archivo);
+
+            } catch (IOException | SQLException e) {
+                // Los siguientes ficheros dependen de este: se detiene la carga
+                System.out.println("Error procesando " + archivo.getFileName()
+                        + ": " + e.getMessage());
+                System.out.println("Importación detenida.");
+                System.exit(1);
+            }
+        }
+
+        // Lo que sobra en la carpeta no se importa
+        archivos.values().forEach(a ->
+                System.out.println("Ignorado: " + a.getFileName()));
+    }
 
     // Obtener el nombre del archivo sin extensión
     private static String obtenerNombreA(String archivo) {
@@ -85,22 +88,6 @@ public class App {
         if (divisor != -1) {
             return archivo.substring(0, divisor).toLowerCase();
         }
-
         return archivo.toLowerCase();
     }
-
-    // Obtener la extensión del archivo
-    /* 
-    private static String obtenerExtensionA(String archivo) {
-
-        int divisor = archivo.lastIndexOf('.');
-
-        if (divisor != -1) {
-            return archivo.substring(divisor + 1).toLowerCase();
-        }
-
-        return "";
-    }
-    */
 }
-
