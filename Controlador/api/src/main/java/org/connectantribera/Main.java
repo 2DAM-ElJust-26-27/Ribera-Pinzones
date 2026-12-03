@@ -1,9 +1,10 @@
 package org.connectantribera;
 
 import io.javalin.Javalin;
-import org.connectantribera.repository.infra.ConnexioBD;
+
 import java.sql.SQLException;
 import org.connectantribera.controller.Controlador;
+import org.connectantribera.infra.ConnexioBD;
 import org.connectantribera.service.Servici;
 import org.connectantribera.view.JsonView;
 import org.connectantribera.repository.Repositori;
