@@ -13,14 +13,7 @@ public final class Controlador {
 
     public Controlador(Servici servei, JsonView vista) { this.servei = servei; this.vista = vista; }
 
-    public void get(Context ctx) throws SQLException {
-        String tipus = ctx.pathParam("cataleg");
-
-        if (tipus == null || tipus.trim().isEmpty()) {
-            throw new IllegalArgumentException("Falta el paràmetre 'cataleg'");
-        }
-        
-        ctx.json(servei.llistarTipus(tipus));
-
+    public void getRecursos(Context ctx) throws SQLException {
+        ctx.json(servei.llistarRecursos());
     }
 }

@@ -16,11 +16,11 @@ public final class Servici {
         this.repositori = repositori;
     }
 
-    public List<?> llistarTipus(String tipus) throws SQLException {
-        try (Connection connexio = configuracio.obrir()) {
-            return repositori.llistarTipus(connexio);
-        }
+    public List<Recurs> llistarRecursos() throws SQLException {
+    try (Connection connexio = configuracio.obrir()) {
+        return repositori.llistarRecursos(connexio);
     }
+}
 
     public List<?> llistarCategories(String tipus) throws SQLException {
        try (Connection connexio = configuracio.obrir()) {
