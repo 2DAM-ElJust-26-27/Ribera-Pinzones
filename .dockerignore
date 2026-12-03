@@ -8,5 +8,5 @@ build
 **/.env
 **/.env.*
 Vista/app_flutter
-Controlador/conversor_dades
+conversor_dades
 .vscode
