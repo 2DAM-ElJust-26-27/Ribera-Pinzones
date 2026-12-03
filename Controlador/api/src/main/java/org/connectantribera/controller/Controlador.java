@@ -14,13 +14,11 @@ public final class Controlador {
         this.vista = vista; 
     }
 
-    public void get(Context ctx) throws SQLException {
-        String tipus = ctx.pathParam("cataleg");
-
-        if (tipus == null || tipus.trim().isEmpty()) {
-            throw new IllegalArgumentException("Falta el paràmetre 'cataleg'");
+    public void getRecursos(Context ctx) throws SQLException {
+        try {
+            ctx.json(servei.getClass().getMethod("llistarRecursos").invoke(servei));
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("No s'han pogut llistar els recursos", e);
         }
-        
-        ctx.json(servei.llistarTipus(tipus));
     }
 }

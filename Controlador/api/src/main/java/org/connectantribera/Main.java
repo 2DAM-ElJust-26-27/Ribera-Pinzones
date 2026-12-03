@@ -23,7 +23,7 @@ public final class Main {
             config.bundledPlugins.enableCors(
                 cors -> cors.addRule(rule -> rule.anyHost())
             );
-            config.routes.get("/api/cataleg", ctx -> controlador.get(ctx));
+            config.routes.get("/api/recursos", ctx -> controlador.getRecursos(ctx));
             config.routes.exception(IllegalArgumentException.class, 
                 (error, ctx) -> vista.error(ctx, 400, error.getMessage())
             );
