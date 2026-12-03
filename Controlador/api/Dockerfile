@@ -4,8 +4,6 @@ WORKDIR /workspace/Controlador/api
 RUN chown gradle:gradle /workspace/Controlador/api
 COPY --chown=gradle:gradle Controlador/api/settings.gradle.kts Controlador/api/build.gradle.kts ./
 COPY --chown=gradle:gradle Controlador/api/src/main/java /workspace/Controlador/api/src/main/java
-COPY --chown=gradle:gradle Modelo/api/src/main/java /workspace/Modelo/api/src/main/java
-COPY --chown=gradle:gradle Vista/api/src/main/java /workspace/Vista/api/src/main/java
 USER gradle
 RUN gradle --no-daemon installDist
 
