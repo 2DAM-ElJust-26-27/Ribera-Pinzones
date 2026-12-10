@@ -6,7 +6,6 @@ import java.sql.SQLException;
 import java.util.Map;
 import org.connectantribera.controller.Controlador;
 import org.connectantribera.infra.ConnexioBD;
-import org.connectantribera.infra.ConfiguracioEntorn;
 import org.connectantribera.service.Servici;
 import org.connectantribera.view.JsonView;
 import org.connectantribera.repository.Repositori;
@@ -14,7 +13,7 @@ import org.connectantribera.repository.Repositori;
 /** Punt de composició inicial. Les rutes del directori s'afegiran posteriorment. */
 public final class Main {
     public static void main(String[] args) throws java.io.IOException {
-        Map<String, String> variables = ConfiguracioEntorn.carregar();
+        Map<String, String> variables = ConnexioBD.carregarConfiguracioEntorn();
         ConnexioBD configuracio = ConnexioBD.desDeEntorn(variables);
         Repositori repositori = new Repositori();
         Servici servei = new Servici(configuracio, repositori);

@@ -1,6 +1,5 @@
 {
-    "java.debug.settings.onBuildFailureProceed": true,
+    "java.debug.settings.onBuildFailureProceed": false,
     "java.compile.nullAnalysis.mode": "automatic",
-    "java.configuration.updateBuildConfiguration": "automatic",
-    "cmake.sourceDirectory": "C:/Users/ricar/OneDrive/Documents/2DAM/AD/proyectoAPI/Vista/app_flutter/linux"
+    "java.configuration.updateBuildConfiguration": "automatic"
 }
